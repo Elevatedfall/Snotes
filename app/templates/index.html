@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DraftSite - Modern Terminal</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* Dark mode colors (default) */
+            --bg-color: #1a1a1a;
+            --text-color: #e0e0e0;
+            --terminal-bg: #2a2a2a;
+            --terminal-border: #3a3a3a;
+            --terminal-highlight: #4a4a4a;
+            --terminal-accent: #50fa7b;
+            --input-bg: #333333;
+            --input-border: #444444;
+            --button-bg: #50fa7b;
+            --button-text: #1a1a1a;
+            --button-hover: #60ff8b;
+            --terminal-text: #e0e0e0;
+            --terminal-dim: #666666;
+            --terminal-box-bg: rgba(25, 25, 25, 0.95);
+            --shadow-color: rgba(0, 0, 0, 0.5);
+            --window-control-red: #ff5f56;
+            --window-control-yellow: #ffbd2e;
+            --window-control-green: #27c93f;
+        }
+
+        /* Light mode colors */
+        [data-theme="light"] {
+            --bg-color: #f5f5f5;
+            --text-color: #333333;
+            --terminal-bg: #ffffff;
+            --terminal-border: #e0e0e0;
+            --terminal-highlight: #f0f0f0;
+            --terminal-accent: #2e7d32;
+            --input-bg: #ffffff;
+            --input-border: #cccccc;
+            --button-bg: #2e7d32;
+            --button-text: #ffffff;
+            --button-hover: #3e8e41;
+        }
+
+        /* Theme toggle button */
+        .theme-toggle {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: var(--terminal-bg);
+            border: 2px solid var(--terminal-border);
+            color: var(--text-color);
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: 'JetBrains Mono', monospace;
+            transition: all 0.3s ease;
+            z-index: 1000;
+        }
+
+        .theme-toggle:hover {
+            background: var(--terminal-highlight);
+        }
+
+        .theme-toggle i {
+            font-size: 16px;
+        }
+
+        /* Updated settings panel styles */
+        .settings-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            padding: 20px;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .input-group label {
+            color: var(--text-color);
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .terminal-input {
+            background: var(--input-bg);
+            border: 2px solid var(--input-border);
+            color: var(--text-color);
+            padding: 10px 15px;
+            border-radius: 6px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+            width: 100%;
+            transition: all 0.3s ease;
+        }
+
+        .terminal-input:focus {
+            border-color: var(--terminal-accent);
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(80, 250, 123, 0.1);
+        }
+
+        .terminal-input:hover {
+            border-color: var(--terminal-highlight);
+        }
+
+        select.terminal-input {
+            appearance: none;
+            background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23${encodeURIComponent(getComputedStyle(document.documentElement).getPropertyValue('--text-color'))}%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+            background-repeat: no-repeat;
+            background-position: right 15px center;
+            background-size: 12px;
+            padding-right: 40px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--terminal-bg);
+            color: var(--terminal-text);
+            font-family: 'JetBrains Mono', monospace;
+            min-height: 100vh;
+            overflow-x: hidden;
+            line-height: 1.6;
+            padding: 20px;
+        }
+
+        .terminal-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            min-height: calc(100vh - 40px);
+        }
+
+        .left-terminal {
+            position: sticky;
+            top: 20px;
+            height: calc(100vh - 40px);
+        }
+
+        .right-terminals {
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+            height: calc(100vh - 40px);
+        }
+
+        .terminal-box {
+            background: var(--terminal-box-bg);
+            border: 1px solid var(--terminal-border);
+            border-radius: 8px;
+            overflow: hidden;
+            position: relative;
+            box-shadow: 0 10px 30px var(--shadow-color);
+        }
+
+        .terminal-titlebar {
+            background: var(--terminal-border);
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .window-controls {
+            display: flex;
+            gap: 6px;
+        }
+
+        .window-control {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .window-control.close { background: var(--window-control-red); }
+        .window-control.minimize { background: var(--window-control-yellow); }
+        .window-control.maximize { background: var(--window-control-green); }
+
+        .terminal-title {
+            color: var(--terminal-dim);
+            font-size: 0.9em;
+            margin-left: 12px;
+        }
+
+        .terminal-content {
+            padding: 20px;
+            height: calc(100% - 36px);
+            overflow-y: auto;
+        }
+
+        .terminal-content::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .terminal-content::-webkit-scrollbar-track {
+            background: var(--terminal-bg);
+        }
+
+        .terminal-content::-webkit-scrollbar-thumb {
+            background: var(--terminal-border);
+            border-radius: 4px;
+        }
+
+        .options-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .option-item {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--terminal-border);
+            border-radius: 6px;
+            padding: 15px 15px 15px 25px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            user-select: none;
+        }
+
+        .option-item:hover {
+            border-color: var(--terminal-highlight);
+            background: rgba(170, 170, 170, 0.05);
+        }
+
+        .option-item.selected {
+            border-color: var(--terminal-highlight);
+            background: rgba(170, 170, 170, 0.08);
+        }
+
+        .option-item.selected::before {
+            content: '>';
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--terminal-highlight);
+            font-weight: bold;
+        }
+
+        .option-item:active {
+            transform: scale(0.99);
+        }
+
+        .option-title {
+            color: var(--terminal-highlight);
+            font-size: 1.1em;
+            margin-bottom: 8px;
+            font-weight: 700;
+        }
+
+        .option-description {
+            color: var(--terminal-dim);
+            font-size: 0.9em;
+            line-height: 1.5;
+        }
+
+        .upload-area {
+            border: 2px dashed var(--terminal-border);
+            border-radius: 6px;
+            padding: 25px 20px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            background: rgba(0, 0, 0, 0.2);
+            margin-bottom: 15px;
+        }
+
+        .upload-area:hover {
+            border-color: var(--terminal-highlight);
+            background: rgba(170, 170, 170, 0.05);
+        }
+
+        .process-button {
+            width: 100%;
+            padding: 12px;
+            background: var(--terminal-border);
+            border: none;
+            border-radius: 6px;
+            color: var(--terminal-text);
+            font-family: 'JetBrains Mono', monospace;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .process-button:hover:not(:disabled) {
+            background: var(--terminal-accent);
+        }
+
+        .process-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .ascii-progress {
+            font-family: monospace;
+            white-space: pre;
+            margin: 20px 0;
+            color: var(--terminal-accent);
+        }
+
+        .progress-text {
+            color: var(--terminal-dim);
+            margin-top: 10px;
+            font-size: 0.9em;
+        }
+
+        .download-section {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid var(--terminal-border);
+            display: none;
+        }
+
+        .download-button {
+            display: inline-block;
+            padding: 10px 20px;
+            background: var(--terminal-border);
+            color: var(--terminal-text);
+            text-decoration: none;
+            border-radius: 6px;
+            transition: all 0.3s ease;
+            font-size: 0.9em;
+        }
+
+        .download-button:hover {
+            background: var(--terminal-accent);
+        }
+
+        @media (max-width: 968px) {
+            .terminal-container {
+                grid-template-columns: 1fr;
+            }
+            
+            .left-terminal {
+                position: relative;
+                height: auto;
+                top: 0;
+            }
+            
+            .right-terminals {
+                height: auto;
+            }
+        }
+
+        .settings-section {
+            margin-top: 1rem;
+            padding: 1rem;
+            border: 1px solid var(--terminal-border);
+            border-radius: 8px;
+            background: var(--terminal-bg);
+        }
+
+        .preset-section {
+            margin-bottom: 1rem;
+        }
+
+        .setting-item {
+            margin: 0.5rem 0;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .setting-item label {
+            min-width: 150px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Add theme toggle button -->
+    <button class="theme-toggle" onclick="toggleTheme()">
+        <i class="fas fa-sun"></i>
+        <span>Toggle Theme</span>
+    </button>
+
+    <div class="terminal-container">
+        <!-- Left Terminal - Options -->
+        <div class="left-terminal">
+            <div class="terminal-box">
+                <div class="terminal-titlebar">
+                    <div class="window-controls">
+                        <div class="window-control close"></div>
+                        <div class="window-control minimize"></div>
+                        <div class="window-control maximize"></div>
+                    </div>
+                    <div class="terminal-title">Processing Options</div>
+                </div>
+                <div class="terminal-content">
+                    <div class="options-list">
+                        <div class="option-item" data-option="pageBreaks">
+                            <div class="option-title">Page Break Detection</div>
+                            <div class="option-description">
+                                Intelligently detect and optimize page breaks in your document
+                            </div>
+                        </div>
+                        <div class="option-item" data-option="pageBreaksOCR">
+                            <div class="option-title">Page Break + OCR</div>
+                            <div class="option-description">
+                                Combine page break detection with text recognition
+                            </div>
+                        </div>
+                        <div class="option-item" data-option="ocrOnly">
+                            <div class="option-title">OCR Only</div>
+                            <div class="option-description">
+                                Extract text from your documents with high accuracy
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Terminals -->
+        <div class="right-terminals">
+            <!-- Top Terminal - Settings & Upload -->
+            <div class="terminal-box">
+                <div class="terminal-titlebar">
+                    <div class="window-controls">
+                        <div class="window-control close"></div>
+                        <div class="window-control minimize"></div>
+                        <div class="window-control maximize"></div>
+                    </div>
+                    <div class="terminal-title">Settings & Upload</div>
+                </div>
+                <div class="terminal-content">
+                    <div class="settings-panel">
+                        <div class="input-group">
+                            <label for="dpi-input">DPI Setting</label>
+                            <input type="number" id="dpi-input" class="terminal-input" placeholder="DPI (default: 300)" min="72" max="600" value="300">
+                        </div>
+                        <div class="input-group">
+                            <label for="margin-input">Page Margin (mm)</label>
+                            <input type="number" id="margin-input" class="terminal-input" placeholder="Margin (default: 50)" min="0" max="100" value="50">
+                        </div>
+                        <div class="input-group">
+                            <label for="lang-select">OCR Language</label>
+                            <select id="lang-select" class="terminal-input">
+                                <option value="eng">English</option>
+                                <option value="fra">French</option>
+                                <option value="deu">German</option>
+                                <option value="spa">Spanish</option>
+                                <option value="ita">Italian</option>
+                            </select>
+                        </div>
+                        <div class="upload-area" id="drop-zone">
+                            <input type="file" id="file-input" hidden accept=".pdf">
+                            <div id="upload-text">
+                                Drop your PDF here or click to upload
+                            </div>
+                        </div>
+                        <button class="process-button" id="process-button" disabled>
+                            Process Document
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Terminal - Processing & Download -->
+            <div class="terminal-box">
+                <div class="terminal-titlebar">
+                    <div class="window-controls">
+                        <div class="window-control close"></div>
+                        <div class="window-control minimize"></div>
+                        <div class="window-control maximize"></div>
+                    </div>
+                    <div class="terminal-title">Processing Status</div>
+                </div>
+                <div class="terminal-content">
+                    <div id="processing-content">
+                        <div class="ascii-progress" id="ascii-progress"></div>
+                        <div class="progress-text" id="progress-text">
+                            Waiting for document...
+                        </div>
+                        <div class="download-section" id="download-section">
+                            <h3 style="margin-bottom: 15px; color: var(--terminal-accent)">Processing Complete!</h3>
+                            <a href="#" class="download-button" id="download-link">Download Processed PDF</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // Add theme toggle functionality
+    function toggleTheme() {
+        const html = document.documentElement;
+        const currentTheme = html.getAttribute('data-theme');
+        const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+        html.setAttribute('data-theme', newTheme);
+        
+        // Update theme toggle icon
+        const icon = document.querySelector('.theme-toggle i');
+        icon.className = newTheme === 'light' ? 'fas fa-moon' : 'fas fa-sun';
+        
+        // Store theme preference
+        localStorage.setItem('theme', newTheme);
+    }
+
+    // Load saved theme preference
+    document.addEventListener('DOMContentLoaded', () => {
+        const savedTheme = localStorage.getItem('theme');
+        if (savedTheme) {
+            document.documentElement.setAttribute('data-theme', savedTheme);
+            const icon = document.querySelector('.theme-toggle i');
+            icon.className = savedTheme === 'light' ? 'fas fa-moon' : 'fas fa-sun';
+        }
+    });
+
+    let processedFile = null;
+    let selectedOption = null;
+    let isProcessing = false;
+
+    // Function to update progress text
+    function updateProgressText(text) {
+        document.querySelector('.progress-text').textContent = text;
+    }
+
+    // Function to show ASCII progress animation
+    function showAsciiProgress() {
+        const frames = [
+            '[    ]',
+            '[=   ]',
+            '[==  ]',
+            '[=== ]',
+            '[====]',
+            '[ ===]',
+            '[  ==]',
+            '[   =]'
+        ];
+        let frameIndex = 0;
+        const asciiProgress = document.getElementById('ascii-progress');
+        
+        return setInterval(() => {
+            asciiProgress.textContent = frames[frameIndex] + ' Processing...';
+            frameIndex = (frameIndex + 1) % frames.length;
+        }, 100);
+    }
+
+    // Function to handle file selection
+    const fileInput = document.getElementById('file-input');
+    const dropZone = document.getElementById('drop-zone');
+    const uploadText = document.getElementById('upload-text');
+    const processButton = document.getElementById('process-button');
+    const processingContent = document.getElementById('processing-content');
+    const downloadSection = document.getElementById('download-section');
+
+    function handleFile(file) {
+        if (file && file.type === 'application/pdf') {
+            processedFile = file;
+            uploadText.textContent = `Selected: ${file.name}`;
+            dropZone.style.borderColor = 'var(--terminal-highlight)';
+            updateProcessButtonState();
+            updateProgressText('File selected. Choose a processing option...');
+        } else {
+            alert('Please select a PDF file');
+            fileInput.value = '';
+            uploadText.textContent = 'Drop your PDF here or click to upload';
+            dropZone.style.borderColor = 'var(--terminal-border)';
+            processedFile = null;
+            updateProcessButtonState();
+            updateProgressText('Waiting for document...');
+        }
+    }
+
+    // File input change handler
+    fileInput.addEventListener('change', (event) => {
+        const file = event.target.files[0];
+        handleFile(file);
+    });
+
+    // Drag and drop handlers
+    dropZone.addEventListener('click', () => fileInput.click());
+    
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.style.borderColor = 'var(--terminal-highlight)';
+    });
+
+    dropZone.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.style.borderColor = 'var(--terminal-border)';
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.style.borderColor = 'var(--terminal-border)';
+        
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+            handleFile(files[0]);
+        }
+    });
+
+    // Function to update process button state
+    function updateProcessButtonState() {
+        processButton.disabled = !processedFile || !selectedOption || isProcessing;
+    }
+
+    // Function to handle option selection
+    document.querySelectorAll('.option-item').forEach(option => {
+        option.addEventListener('click', () => {
+            if (!isProcessing) {
+                const value = option.getAttribute('data-option');
+                
+                // Deselect all options first
+                document.querySelectorAll('.option-item').forEach(opt => {
+                    opt.classList.remove('selected');
+                });
+                
+                // Select the clicked option
+                option.classList.add('selected');
+                selectedOption = value;
+                
+                updateProcessButtonState();
+                updateProgressText('Ready to process...');
+            }
+        });
+    });
+
+    // Function to handle processing
+    processButton.addEventListener('click', async () => {
+        if (isProcessing) return;
+        if (!processedFile) {
+            alert('Please select a PDF file first');
+            return;
+        }
+        if (!selectedOption) {
+            alert('Please select a processing option');
+            return;
+        }
+
+        isProcessing = true;
+        processButton.disabled = true;
+        processingContent.style.display = 'block';
+        downloadSection.style.display = 'none';
+        
+        // Start ASCII progress animation
+        const progressAnimation = showAsciiProgress();
+        updateProgressText('Starting processing...');
+
+        try {
+            const formData = new FormData();
+            formData.append('file', processedFile);
+            formData.append('options', JSON.stringify([selectedOption]));
+            
+            // Add settings
+            const dpiInput = document.querySelector('input[placeholder="DPI (default: 300)"]');
+            const marginInput = document.querySelector('input[placeholder="Margin (default: 50)"]');
+            const langSelect = document.querySelector('select.terminal-input');
+            
+            formData.append('dpi', dpiInput.value || '300');
+            formData.append('margin', marginInput.value || '50');
+            formData.append('language', langSelect.value || 'eng');
+
+            updateProgressText('Uploading file...');
+            const response = await fetch('/process', {
+                method: 'POST',
+                body: formData
+            });
+
+            clearInterval(progressAnimation);
+
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.detail || 'Processing failed');
+            }
+
+            const result = await response.json();
+            if (result.success) {
+                updateProgressText(result.message);
+                
+                // Show download button
+                const downloadLink = document.getElementById('download-link');
+                downloadLink.href = result.download_url;
+                downloadSection.style.display = 'block';
+            } else {
+                throw new Error(result.message || 'Processing failed');
+            }
+
+        } catch (error) {
+            updateProgressText(`Error: ${error.message}`);
+            downloadSection.style.display = 'none';
+        } finally {
+            isProcessing = false;
+            updateProcessButtonState();
+        }
+    });
+
+    // Download handling
+    document.getElementById('download-link').addEventListener('click', (e) => {
+        if (!processedFile) {
+            e.preventDefault();
+            updateProgressText('Error: No processed file available');
+            return;
+        }
+    });
+    </script>
+</body>
+</html> 
